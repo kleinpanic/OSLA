@@ -93,11 +93,28 @@ char *replace_placeholders(const char *content, const char *year, const char *au
         { "[copyright holder]",  author },
         { NULL,                  NULL }
     };
-    // Estimate output size generously
-    size_t buf_size = strlen(content) + 512;
-    char *result = malloc(buf_size);
+    /* Grow the output buffer as needed so long replacement values can never
+     * overflow it. */
+    size_t cap = strlen(content) + 512;
+    size_t len = 0;
+    char *result = malloc(cap);
     if (!result) return NULL;
     result[0] = '\0';
+
+#define OSLA_APPEND(str, n) do {                                   \
+        size_t add_ = (n);                                          \
+        if (len + add_ + 1 > cap) {                                 \
+            size_t ncap_ = cap * 2;                                 \
+            while (len + add_ + 1 > ncap_) ncap_ *= 2;              \
+            char *tmp_ = realloc(result, ncap_);                    \
+            if (!tmp_) { free(result); return NULL; }               \
+            result = tmp_;                                          \
+            cap = ncap_;                                            \
+        }                                                           \
+        memcpy(result + len, (str), add_);                          \
+        len += add_;                                                \
+        result[len] = '\0';                                         \
+    } while (0)
 
     const char *p = content;
     while (*p) {
@@ -106,12 +123,12 @@ char *replace_placeholders(const char *content, const char *year, const char *au
             size_t tlen = strlen(tokens[i].token);
             if (strncmp(p, tokens[i].token, tlen) == 0) {
                 if (tokens[i].value) {
-                    strncat(result, tokens[i].value, buf_size - strlen(result) - 1);
+                    OSLA_APPEND(tokens[i].value, strlen(tokens[i].value));
                 } else {
                     // Special case "(c) [year]": output "(c) " then year
                     if (strcmp(tokens[i].token, "(c) [year]") == 0) {
-                        strncat(result, "(c) ", buf_size - strlen(result) - 1);
-                        strncat(result, year, buf_size - strlen(result) - 1);
+                        OSLA_APPEND("(c) ", 4);
+                        OSLA_APPEND(year, strlen(year));
                     }
                 }
                 p += tlen;
@@ -121,11 +138,11 @@ char *replace_placeholders(const char *content, const char *year, const char *au
         }
         if (!matched) {
             // Copy one character
-            size_t len = strlen(result);
-            result[len] = *p++;
-            result[len + 1] = '\0';
+            OSLA_APPEND(p, 1);
+            p++;
         }
     }
+#undef OSLA_APPEND
     return result;
 }
 

@@ -28,10 +28,14 @@ SRC_DIR = src
 OBJ_DIR = obj
 BIN = osla
 
+# Bake the install data directory into the binary so an installed osla finds
+# its licenses without OSLA_DATADIR (OSLA_DATADIR still overrides at runtime).
+CPPFLAGS += -DOSLA_DATA_DIR=\"$(DATADIR)\"
+
 SRCS = $(wildcard $(SRC_DIR)/*.c)
 OBJS = $(patsubst $(SRC_DIR)/%.c, $(OBJ_DIR)/%.o, $(SRCS))
 
-.PHONY: all clean install uninstall local-env
+.PHONY: all clean install uninstall local-env test
 
 all: $(BIN)
 
@@ -44,7 +48,10 @@ endif
 
 $(OBJ_DIR)/%.o: $(SRC_DIR)/%.c
 	@mkdir -p $(OBJ_DIR)
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+
+test: $(BIN)
+	sh tests/run.sh ./$(BIN) .
 
 clean:
 	rm -rf $(OBJ_DIR) $(BIN)

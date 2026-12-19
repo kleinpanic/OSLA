@@ -1,156 +1,159 @@
 # OSLA — Open-source Licence Agreements
 
-OSLA is a command-line tool for generating LICENSE files from a local, offline database of license texts. It supports a variety of popular open-source licenses—including non-software licenses—and provides features such as placeholder replacement, interactive configuration, alias resolution, and formatted output.
+[![CI](https://github.com/kleinpanic/OSLA/actions/workflows/ci.yml/badge.svg)](https://github.com/kleinpanic/OSLA/actions/workflows/ci.yml)
 
-## Features
-
-- **Generate LICENSE Files:**  
-  Easily create a LICENSE file for a specified license, with automatic placeholder replacements (e.g. `<YEAR>`, `<COPYRIGHT HOLDER>`).
-
-- **Configuration Management:**  
-  Reads user configuration from `~/.config/OSLA/osla.conf` (auto-creates the file with sensible defaults if missing).
-
-- **Global and Local Operation:**  
-  - *Global Install:* Installs the binary to `/usr/local/bin`, license data to `/usr/local/share/osla`, and defaults the configuration to `~/.config/OSLA/osla.conf`.
-  - *Local Development:* Use the provided Makefile target (`local-env`) to export the OSLA_DATADIR variable for testing without a global install.
-
-- **Additional Options:**  
-  - List available licenses.
-  - Display formatted license descriptions.
-  - Search licenses by keyword.
-  - Support for aliases (customizable in the source code).
-
-## Project Structure
-
-```plaintext
-osla/
-├── src/                     # C source code
-│   ├── config.c & config.h  # Configuration file handling
-│   ├── license.c & license.h# License file loading and placeholder replacement
-│   ├── io.c & io.h          # Input/output functions (file reading, error reporting)
-│   ├── main.c               # Main program entry point
-│   ├── paths.h              # Data directory path management (OSLA_DATADIR)
-│   └── version.h            # Contains the version string
-├── licenses/                # Directory containing all license text files (*.txt)
-├── descriptions/            # Directory containing formatted license descriptions (*.desc)
-├── config/                  # Example configuration file (osla.conf.example)
-├── Makefile                 # Build, install, and environment setup targets
-└── README.md                # This file
-```
+OSLA is a small C command-line tool that writes a `LICENSE` file from a local, offline set of license texts. It fills in the year and copyright holder from your config, resolves short aliases (`gpl`, `apache`, `bsd-3`, …), and can list, describe and search the bundled licenses — including non-software ones (Creative Commons, CERN OHL, SIL OFL).
 
 ## Usage
 
-### Basic Invocation
-
-Generate a LICENSE file for a specified license (by short name, e.g., `mit`):
-
 ```bash
-osla mit
+osla mit                 # write ./LICENSE using the MIT template
+osla apache --stdout     # print Apache-2.0 to stdout instead
+osla --default           # use default_license from your config
+osla --list              # list licenses and their aliases
+osla -D gpl-3.0          # show a short description of a license
+osla --search gnu        # find licenses by keyword
 ```
 
-This creates a file named `LICENSE` in the current directory with the full text of the specified license (with `<YEAR>` and `<COPYRIGHT HOLDER>` placeholders replaced).
+`osla <license>` writes `LICENSE` in the current directory, overwriting any existing file, and prints `Generated LICENSE file.`
 
 ### Options
 
-- `-h, --help`  
-  Show help and usage information.
+| Flag | What it does |
+| --- | --- |
+| `-h`, `--help` | Show usage. |
+| `-v`, `--version` | Print the version (`1.0.0`). |
+| `-d`, `--default` | Use `default_license` from the config file instead of a named license. |
+| `-l`, `--list` | List every bundled license with its alias. |
+| `-D`, `--description <license>` | Print the description for a license. Takes the full short name (e.g. `gpl-3.0`), not an alias. |
+| `--search <keyword>` | Case-insensitive match against license short names and the first line of each license text. |
+| `--stdout` | Print the generated license instead of writing `LICENSE`. |
+| `--debug` | Print debug messages to stderr. |
 
-- `-v, --version`  
-  Print the OSLA version.
+The license argument can be a short name or an alias (aliases are case-insensitive). Only the first non-flag argument is used.
 
-- `-d, --default`  
-  Use the default license from the configuration file.
+### Placeholders
 
-- `-l, --list`  
-  List all available licenses along with any aliases.
+When generating, these tokens are replaced with `year` and `author` from your config:
 
-- `-D, --description <license>`  
-  Show a formatted description for the specified license.
+- year: `<YEAR>`, `[year]`, `[yyyy]`
+- author: `<AUTHOR>`, `<COPYRIGHT HOLDER>`, `[copyright holder]`, `[fullname]`, `[name of copyright owner]`
 
-- `--debug`  
-  Enable debug output for detailed execution steps.
+Templates without a copyright line (GPL, MPL, CC, etc.) are written as-is.
 
-- `--stdout`  
-  Output the generated license to stdout instead of writing to a file.
+## Supported licenses
 
-- `--search <keyword>`  
-  Search for licenses by a keyword in the license names or descriptions.
+| Short name | Alias |
+| --- | --- |
+| `apache-2.0` | `apache` |
+| `boost` | `boost` |
+| `bsd-2-clause` | `bsd-2` |
+| `bsd-3-clause` | `bsd-3` |
+| `cc-by-4.0` | `cc-by` |
+| `cc-by-sa-4.0` | `cc-by-sa` |
+| `cc0-1.0` | `cc0` |
+| `cern-ohl-p-2.0` | `cern-ohl-p` |
+| `cern-ohl-s-2.0` | `cern-ohl-s` |
+| `cern-ohl-w-2.0` | `cern-ohl-w` |
+| `gnu-agplv-3.0` | `agpl` |
+| `gnu-lgplv-3.0` | `lgpl` |
+| `gpl-3.0` | `gpl` |
+| `mit` | `mit` |
+| `mpl-2.0` | `mpl` |
+| `sil-ofl-1.1` | `sil-ofl` |
+| `unlicense` | `ul` |
+| `wtfpl-2.0` | `wtfpl` |
 
-### Example Commands
+## Configuration
 
-- **List Licenses:**
-  ```bash
-  osla --list
-  ```
+OSLA reads `~/.config/OSLA/osla.conf`. If it doesn't exist, OSLA creates it on first run with:
 
-- **Generate a LICENSE File Using the Default License:**
-  ```bash
-  osla --default
-  ```
+```ini
+author=author
+year=2025
+default_license=mit
+```
 
-- **Output License Text to STDOUT:**
-  ```bash
-  osla mit --stdout
-  ```
+Set `author` and `year` to what you want in generated licenses, and `default_license` to whatever `--default` should use. Lines without `=` are ignored.
 
-- **Search for "permissive" Licenses:**
-  ```bash
-  osla --search permissive
-  ```
+## Build and install
 
-## Installation
+Requires a C11 compiler (`gcc`) and `make`. On Linux the binary is linked statically.
 
-### Global Installation
-
-To install OSLA globally (so that it is available from anywhere), run:
-  
 ```bash
-make clean all
+make            # builds ./osla
+make test       # runs tests/run.sh against the built binary
+```
+
+### Install
+
+```bash
+make
 sudo make install
 ```
 
-- **Binary:** Installed to `/usr/local/bin/osla`.
-- **License Data:** Installed to `/usr/local/share/osla` (licenses in the `licenses/` directory and descriptions in the `descriptions/` directory).
-- **Configuration:** The default configuration file is copied to `~/.config/OSLA/osla.conf`.
+| Platform | Default `PREFIX` | Binary | License data |
+| --- | --- | --- | --- |
+| Linux | `/usr/local` | `$PREFIX/bin/osla` | `$PREFIX/share/osla/{licenses,descriptions}` |
+| macOS | `~/.local` | `$PREFIX/bin/osla` | `$PREFIX/share/osla/{licenses,descriptions}` |
 
-### Local Development
+On macOS the default prefix is in your home directory, so `make install` works without `sudo`.
 
-If you prefer to test OSLA in your development directory without a global install, set the environment variable `OSLA_DATADIR` to the project root. Use the provided `local-env` target:
+The data directory is compiled into the binary, so pass the same `PREFIX` to both steps if you change it, e.g. `make PREFIX=/opt/osla && sudo make install PREFIX=/opt/osla` (run `make clean` first if you already built with a different prefix).
+
+`make install` also copies `config/osla.conf` to `$HOME/.config/OSLA/osla.conf`, replacing any config already there. Under `sudo`, `$HOME` may be root's home rather than yours; OSLA will still create your config on first run.
+
+`make uninstall` removes the binary, the license data and `$HOME/.config/OSLA`.
+
+### Run without installing
+
+Point `OSLA_DATADIR` at the repo so OSLA uses the local `licenses/` and `descriptions/`:
 
 ```bash
 source <(make local-env)
 ./osla --list
 ```
 
-This sets `OSLA_DATADIR` to your current working directory so that OSLA uses your local `licenses/` and `descriptions/` directories.
+`OSLA_DATADIR` overrides the compiled-in data directory whenever it is set.
 
-## Adding New Licenses
+## Project structure
 
-To add new licenses:
+```plaintext
+osla/
+├── src/
+│   ├── main.c                # argument parsing and commands
+│   ├── config.c / config.h   # ~/.config/OSLA/osla.conf loading and creation
+│   ├── license.c / license.h # template loading, placeholder replacement, aliases
+│   ├── io.c / io.h           # file output, list/describe/search, error messages
+│   ├── utils.c / utils.h     # directory creation, string helpers
+│   ├── paths.h               # data directory (OSLA_DATADIR or compiled default)
+│   └── version.h             # version string
+├── licenses/                 # license templates (*.txt)
+├── descriptions/             # license descriptions (*.desc)
+├── config/osla.conf          # example config installed by `make install`
+├── tests/run.sh              # smoke tests used by `make test` and CI
+└── Makefile
+```
 
-1. **License Text:**  
-   Add a new `.txt` file to the `licenses/` directory. Use `<YEAR>` and `<COPYRIGHT HOLDER>` placeholders if you want them auto-replaced.
+## Adding a license
 
-2. **License Description:**  
-   Add a corresponding `.desc` file to the `descriptions/` directory with a brief description of the license.
-
-3. **Aliases (Optional):**  
-   If you’d like to add an alias, update the alias mapping in `src/license.c`.
+1. Add `licenses/<name>.txt`. Use any of the placeholders above for the year and holder.
+2. Add `descriptions/<name>.desc` (the tests check every license has one).
+3. Optionally add an alias to `alias_map` in `src/license.c`.
 
 ## License
 
-OSLA itself is provided under a permissive license. Refer to the individual license file in the repository if needed.
+MIT — see [LICENSE](LICENSE).
 
 ## Contributing
 
-Contributions, bug fixes, and suggestions are welcome. Please feel free to submit pull requests or open issues on the project repository.
+Bug fixes and suggestions are welcome — open an issue or a pull request.
 
 ## Acknowledgments
 
 This project follows the UNIX philosophy of small, modular, and composable tools.
-This project makes use of online resources to retrieve the license agreements including:
+License texts were taken from:
 * https://opensource.org/license/bsd-2-clause
 * https://opensource.org/license/bsd-3-clause
 * https://choosealicense.com/licenses/
 * https://choosealicense.com/non-software/
-```

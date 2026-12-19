@@ -215,7 +215,7 @@ static void generate_license(const char *lic, bool to_stdout, bool debug) {
     char *content = load_license(lic, data_path);
     if (!content) {
         char errmsg[512];
-        snprintf(errmsg, sizeof(errmsg), "[osla error]: license '%s' not found. Try '%s --list' to see available licenses.", lic, PROGRAM_NAME);
+        snprintf(errmsg, sizeof(errmsg), "license '%s' not found. Try '%s --list' to see available licenses.", lic, PROGRAM_NAME);
         print_error(errmsg);
         exit(EXIT_FAILURE);
     }
@@ -230,6 +230,10 @@ static void generate_license(const char *lic, bool to_stdout, bool debug) {
     char *filled = replace_placeholders(content, config.year, config.author);
     free(content);
     free_config(&config);
+    if (!filled) {
+        print_error("Out of memory while expanding license placeholders");
+        exit(EXIT_FAILURE);
+    }
 
     if (to_stdout) {
         printf("%s", filled);
