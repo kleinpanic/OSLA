@@ -7,6 +7,8 @@
 #ifndef PATHS_H
 #define PATHS_H
 
+#include <stdlib.h>
+
 #ifndef OSLA_DATA_DIR
 #define OSLA_DATA_DIR "/usr/local/share/osla"
 #endif
